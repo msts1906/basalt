@@ -85,6 +85,27 @@ void test_classify() {
           "prefixes spanning a script boundary stay undecided");
 }
 
+void test_katakana_middle_dot() {
+    check(classify_utf8_scripts("・") == 0, "U+30FB is shared punctuation");
+    check(classify_utf8_scripts("ヺ") == kScriptKana && classify_utf8_scripts("ー") == kScriptKana,
+          "the characters on either side of U+30FB remain Kana");
+
+    ScriptVocab sv;
+    sv.build({"北京・上海", "北京\xE3\x83", "\xBB上海", "・", "\x82"}, {});
+    const int64_t whole[] = {0};
+    const int64_t split[] = {1, 2};
+    ScriptGuard g;
+    g.begin(CommonOptions::ScriptFilter::auto_mode, &sv, whole, 1);
+    check((g.banned_mask & kScriptKana) != 0, "a middle dot in Chinese text does not allow Kana");
+    g.begin(CommonOptions::ScriptFilter::auto_mode, &sv, split, 2);
+    check((g.banned_mask & kScriptKana) != 0, "a split middle dot does not allow Kana");
+    check(g.accept_token(&sv, 3), "auto accepts the middle dot in Chinese output");
+    check(g.accept_token(&sv, 1) && g.accept_token(&sv, 2) && g.utf8_len == 0,
+          "auto accepts a split middle dot in Chinese output");
+    check(g.accept_token(&sv, 1) && !g.accept_token(&sv, 4),
+          "auto waits for the last byte before rejecting split Katakana (ヂ)");
+}
+
 void test_decode_pack_bytes() {
     const std::string vj = R"({"hello":0,"填充":1,"<|end|>":2})";
     const std::string tj = "[1,1,3]";
@@ -547,6 +568,7 @@ void test_prefix_primitives() {
 int main() {
     test_defaults();
     test_classify();
+    test_katakana_middle_dot();
     test_decode_pack_bytes();
     test_vocab_and_guard();
     test_translation_script();
