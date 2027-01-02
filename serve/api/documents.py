@@ -26,7 +26,7 @@ from serve.api.pdf_fonts import add_character_maps
 from serve.api.pdf_png import stored_png
 from serve.api.symbol_fonts import named, signs, used, word_fonts
 from serve.api.word_numbers import write_numbers
-from serve.engine.image_source import _WS, IMAGE_MAX_BYTES, ImageRefused, ImageSources, load_image
+from serve.engine.image_source import IMAGE_MAX_BYTES, ImageRefused, ImageSources, compact_base64, load_image
 from serve.engine.vision import IMAGE_MAX_PIXELS
 
 DOCUMENT_PARTS = ("document", "file", "input_file", "search_result")
@@ -222,7 +222,7 @@ def _data_url(value, kind: str) -> tuple[str, bytes]:
 def _b64(value, what: str) -> bytes:
     if not isinstance(value, str):
         raise ValueError(f"{what} must be a base64 string")
-    value = value.translate(_WS)                        # line-wrapped base64, as an image's data: URL is read
+    value = compact_base64(value)
     if len(value) > MAX_DOCUMENT_BYTES * 4 // 3 + 4:
         raise ValueError(f"{what}: a document is limited to {MAX_DOCUMENT_BYTES >> 20} MiB")
     try:
@@ -574,6 +574,24 @@ def _read_office(data: bytes, name: str, kind: str, main: str) -> tuple[str, str
         raise ValueError(f"document {name!r} could not be read as a {kind} file: {e}") from None
 
 
+class _OfficeProlog:
+    def check(self, raw: bytes):
+        parser = ElementTree.XMLParser(target=self)
+        # Feed a piece at a time so the parser stops near the start of large parts.
+        with contextlib.suppress(StopIteration):
+            for offset in range(0, len(raw), 1024):
+                parser.feed(raw[offset:offset + 1024])
+            parser.close()
+
+    def start(self, tag, attrs):
+        # A DTD can only precede the root. Keep the native tree builder for the document itself.
+        raise StopIteration
+
+    def doctype(self, name, pubid, system):
+        # Office parts forbid DTDs. Entity expansion would bypass the unpacked byte limit.
+        raise ValueError("an Office XML part cannot contain a DOCTYPE")
+
+
 def _xml(z: zipfile.ZipFile, path: str, state: list[int] | None = None):
     if state is not None:
         state[1] += 1
@@ -596,6 +614,7 @@ def _xml(z: zipfile.ZipFile, path: str, state: list[int] | None = None):
         raise ValueError(f"an Office file is larger than {MAX_OFFICE_BYTES >> 20} MiB unpacked")
     if b"http://purl.oclc.org/ooxml/" in raw:
         raw = _STRICT_TAG.sub(lambda m: _STRICT.sub(rb"\1http://schemas.openxmlformats.org/\2/2006/", m[1]) if m[1] else m[0], raw)
+    _OfficeProlog().check(raw)
     return ElementTree.fromstring(raw)
 
 

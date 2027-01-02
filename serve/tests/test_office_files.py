@@ -48,6 +48,16 @@ class OfficeFiles(unittest.TestCase):
         self.assertEqual(self.read(DOCX, name="spec.docx"),
                          '<document name="spec.docx">\nSpec\nPort 9473\tfixed\nkey | value\nworkers | 6\n</document>')
 
+    def test_office_xml_refuses_document_types(self):
+        body = f'<w:document {W}><w:body><w:p><w:r><w:t>Spec</w:t></w:r></w:p></w:body></w:document>'
+        for encoding in ("utf-8", "utf-16"):
+            with self.subTest(encoding=encoding):
+                xml = (" " * 4094 + "<!DOCTYPE w:document>" + body).encode(encoding)
+                with self.assertRaisesRegex(ValueError, "DOCTYPE"):
+                    self.read(office({"word/document.xml": xml}))
+                comment = ("<!-- <!DOCTYPE w:document> -->" + body).encode(encoding)
+                self.assertIn("Spec", self.read(office({"word/document.xml": comment})))
+
     def test_resent_office_file_reuses_only_the_text_and_count(self):
         documents._cache.clear()
         self.addCleanup(documents._cache.clear)

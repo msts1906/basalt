@@ -38,6 +38,17 @@ std::wstring to_wide_path(const std::string& utf8);
 std::string to_utf8(const wchar_t* w);
 #endif
 
+/// Whether `path` exists on disk. Returns false when missing or on query error (when `err` is non-null, it is cleared
+/// when no error occurred and set to the OS error message otherwise).
+bool path_exists(const std::string& path, std::string* err = nullptr);
+
+/// Whether `a` and `b` refer to the same file on disk. Returns false on mismatch or on query error (when `err` is
+/// non-null, it is cleared when no error occurred and set to the OS error message otherwise).
+bool files_equivalent(const std::string& a, const std::string& b, std::string* err = nullptr);
+
+/// Weakly canonical form of `path` in UTF-8. Returns false on query error, leaving `out` unchanged.
+bool canonical_path(const std::string& path, std::string& out);
+
 /// Opens `path` as `mode` spells it ("rb", "wb", "ab"). nullptr on failure. `mode` is passed through as given: text
 /// or binary stays the caller's choice, because the serve protocol and the dump files depend on which one they get.
 std::FILE* open_file_utf8(const std::string& path, const std::string& mode);

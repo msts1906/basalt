@@ -86,6 +86,7 @@ struct ExpertTierSpec {
     /// computing `plan_homes`'s `ram_cap` (`core::policy::split_ram_share`). 0/0: the tier owns every MoE layer.
     int profile_layers = 0;
     int profile_layer_lo = 0;
+    int profile_tail_layers = 0;   ///< unused layers whose startup order this tier also saves (an inactive drafter)
     /// CPU uses that earn a slot (policy::count_use) for every placement; 0: the repeat-miss rule with RAM holding all
     /// experts (and on spilling layer-split stages whose victim_half_life and admit_margin already gate promotions),
     /// and kPromoteUses on other spilling tiers.
@@ -124,6 +125,8 @@ struct ExpertTierSpec {
     /// Bytes of each segment the base arena of copies is mapped in, so a prompt or the caches can borrow part of it
     /// (ExpertTier::lend) and the rest keep their experts; 0: one allocation, which only lend_all gives up.
     uint64_t lend_segment = 0;
+    /// Map single-card homes in segments too. A temporary loan can restore their original bytes from the pack.
+    bool segment_homes = false;
     /// A prompt can read direct-file experts still mapped beside its workspace.
     bool keep_direct = false;
     bool shared_direct = false;

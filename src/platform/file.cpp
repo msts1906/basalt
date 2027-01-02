@@ -331,6 +331,7 @@ bool sync_fd(int fd) {
 
 namespace {
 std::filesystem::path fs_path(const std::string& utf8) { return std::filesystem::path(to_wide_path(utf8)); }
+std::string fs_utf8(const std::filesystem::path& p) { return to_utf8(p.c_str()); }
 std::string fs_name(const std::filesystem::path& p) { return to_utf8(p.filename().wstring().c_str()); }
 }  // namespace
 
@@ -526,6 +527,7 @@ bool sync_fd(int fd) {
 
 namespace {
 std::filesystem::path fs_path(const std::string& utf8) { return std::filesystem::path(utf8); }
+std::string fs_utf8(const std::filesystem::path& p) { return p.string(); }
 std::string fs_name(const std::filesystem::path& p) { return p.filename().string(); }
 }  // namespace
 
@@ -655,6 +657,42 @@ bool remove_file(const std::string& path) {
     std::error_code ec;
     std::filesystem::remove(fs_path(path), ec);
     return !std::filesystem::exists(fs_path(path), ec);
+}
+
+bool path_exists(const std::string& path, std::string* err) {
+    std::error_code ec;
+    const bool ok = std::filesystem::exists(fs_path(path), ec);
+    if (err != nullptr) {
+        if (ec) {
+            *err = ec.message();
+            if (err->empty()) *err = "filesystem error";
+        } else {
+            err->clear();
+        }
+    }
+    return !ec && ok;
+}
+
+bool files_equivalent(const std::string& a, const std::string& b, std::string* err) {
+    std::error_code ec;
+    const bool ok = std::filesystem::equivalent(fs_path(a), fs_path(b), ec);
+    if (err != nullptr) {
+        if (ec) {
+            *err = ec.message();
+            if (err->empty()) *err = "filesystem error";
+        } else {
+            err->clear();
+        }
+    }
+    return !ec && ok;
+}
+
+bool canonical_path(const std::string& path, std::string& out) {
+    std::error_code ec;
+    const auto canon = std::filesystem::weakly_canonical(fs_path(path), ec);
+    if (ec) return false;
+    out = fs_utf8(canon);
+    return true;
 }
 
 bool touch_file(const std::string& path) {

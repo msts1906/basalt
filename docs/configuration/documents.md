@@ -72,6 +72,8 @@ other than PDF or text, text that is not UTF-8, a URL or path the image rules re
 
 For Office files the server reads up to 1,000 XML parts and 64 MiB of unpacked XML in all. An Excel workbook counts once
 for both the sheet list and the date system. Reading the same sheet or slide more than once counts each time.
+The XML reader rejects Office parts that declare a document type (`<!DOCTYPE>`). This restriction does not apply
+to XML sent as a plain text document.
 
 ## Example
 
